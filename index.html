@@ -1,0 +1,3044 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StudySync - Focus & Study Management</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#4f46e5">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📚</text></svg>">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --primary-dark: #4338ca;
+            --secondary: #10b981;
+            --accent: #f59e0b;
+            --text: #1f2937;
+            --text-light: #6b7280;
+            --bg: #ffffff;
+            --bg-secondary: #f9fafb;
+            --border: #e5e7eb;
+            --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            --radius: 8px;
+        }
+
+        [data-theme="dark"] {
+            --text: #f9fafb;
+            --text-light: #d1d5db;
+            --bg: #111827;
+            --bg-secondary: #1f2937;
+            --border: #374151;
+            --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -1px rgba(0, 0, 0, 0.2);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            transition: background-color 0.3s, color 0.3s;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 1rem;
+        }
+
+        /* Header & Navigation */
+        header {
+            background-color: var(--bg);
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: var(--shadow);
+        }
+
+        .nav-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem 0;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-weight: 700;
+            font-size: 1.5rem;
+            color: var(--primary);
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 1.5rem;
+        }
+
+        .nav-link {
+            text-decoration: none;
+            color: var(--text);
+            font-weight: 500;
+            padding: 0.5rem 0.75rem;
+            border-radius: var(--radius);
+            transition: all 0.2s;
+        }
+
+        .nav-link:hover, .nav-link.active {
+            background-color: var(--bg-secondary);
+            color: var(--primary);
+        }
+
+        .nav-actions {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        .btn {
+            padding: 0.5rem 1rem;
+            border-radius: var(--radius);
+            font-weight: 500;
+            cursor: pointer;
+            border: none;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .btn-primary {
+            background-color: var(--primary);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background-color: var(--primary-dark);
+        }
+
+        .btn-secondary {
+            background-color: var(--bg-secondary);
+            color: var(--text);
+            border: 1px solid var(--border);
+        }
+
+        .btn-secondary:hover {
+            background-color: var(--border);
+        }
+
+        .btn-danger {
+            background-color: #ef4444;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background-color: #dc2626;
+        }
+
+        .icon-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            color: var(--text);
+            padding: 0.5rem;
+            border-radius: var(--radius);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .icon-btn:hover {
+            background-color: var(--bg-secondary);
+        }
+
+        /* Main Content */
+        main {
+            padding: 2rem 0;
+            min-height: calc(100vh - 140px);
+        }
+
+        .page {
+            display: none;
+        }
+
+        .page.active {
+            display: block;
+            animation: fadeIn 0.3s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .page-header {
+            margin-bottom: 2rem;
+        }
+
+        .page-title {
+            font-size: 1.875rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+        }
+
+        .page-description {
+            color: var(--text-light);
+            font-size: 1rem;
+        }
+
+        /* Dashboard */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(1, 1fr);
+            gap: 1.5rem;
+        }
+
+        @media (min-width: 768px) {
+            .dashboard-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (min-width: 1024px) {
+            .dashboard-grid {
+                grid-template-columns: repeat(3, 1fr);
+            }
+        }
+
+        .card {
+            background-color: var(--bg);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            padding: 1.5rem;
+            border: 1px solid var(--border);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+
+        .card-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+        }
+
+        .quote-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            grid-column: 1 / -1;
+        }
+
+        .quote-text {
+            font-size: 1.125rem;
+            font-style: italic;
+            margin-bottom: 0.5rem;
+        }
+
+        .quote-author {
+            text-align: right;
+            font-size: 0.875rem;
+            opacity: 0.8;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1rem;
+        }
+
+        .stat-item {
+            text-align: center;
+            padding: 1rem;
+            background-color: var(--bg-secondary);
+            border-radius: var(--radius);
+        }
+
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        .stat-label {
+            font-size: 0.875rem;
+            color: var(--text-light);
+        }
+
+        .session-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.75rem 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .session-item:last-child {
+            border-bottom: none;
+        }
+
+        .session-time {
+            font-weight: 500;
+        }
+
+        .session-subject {
+            color: var(--text-light);
+            font-size: 0.875rem;
+        }
+
+        /* Focus Mode */
+        .focus-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 2rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .timer-display {
+            font-size: 5rem;
+            font-weight: 700;
+            margin: 2rem 0;
+            color: var(--primary);
+        }
+
+        .timer-controls {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+
+        .timer-mode {
+            display: flex;
+            background-color: var(--bg-secondary);
+            border-radius: var(--radius);
+            padding: 0.25rem;
+            margin-bottom: 2rem;
+        }
+
+        .mode-btn {
+            padding: 0.5rem 1rem;
+            border-radius: calc(var(--radius) - 2px);
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-weight: 500;
+            color: var(--text-light);
+        }
+
+        .mode-btn.active {
+            background-color: var(--primary);
+            color: white;
+        }
+
+        .distraction-controls {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1rem;
+            width: 100%;
+            margin-top: 2rem;
+        }
+
+        .distraction-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.75rem;
+            background-color: var(--bg-secondary);
+            border-radius: var(--radius);
+        }
+
+        /* Planner */
+        .planner-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+
+        .calendar {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 0.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .calendar-header {
+            text-align: center;
+            font-weight: 600;
+            padding: 0.5rem;
+            color: var(--text-light);
+        }
+
+        .calendar-day {
+            aspect-ratio: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-radius: var(--radius);
+            cursor: pointer;
+            transition: all 0.2s;
+            padding: 0.25rem;
+        }
+
+        .calendar-day:hover {
+            background-color: var(--bg-secondary);
+        }
+
+        .calendar-day.active {
+            background-color: var(--primary);
+            color: white;
+        }
+
+        .calendar-day.has-sessions::after {
+            content: '';
+            width: 4px;
+            height: 4px;
+            background-color: var(--secondary);
+            border-radius: 50%;
+            margin-top: 2px;
+        }
+
+        .sessions-list {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .session-card {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem;
+            background-color: var(--bg-secondary);
+            border-radius: var(--radius);
+            border-left: 4px solid var(--primary);
+        }
+
+        /* Notes */
+        .notes-container {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 1.5rem;
+        }
+
+        @media (min-width: 768px) {
+            .notes-container {
+                grid-template-columns: 1fr 2fr;
+            }
+        }
+
+        .notes-list {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            max-height: 600px;
+            overflow-y: auto;
+        }
+
+        .note-item {
+            padding: 1rem;
+            background-color: var(--bg-secondary);
+            border-radius: var(--radius);
+            cursor: pointer;
+            transition: all 0.2s;
+            border-left: 3px solid transparent;
+        }
+
+        .note-item:hover {
+            background-color: var(--border);
+        }
+
+        .note-item.active {
+            border-left-color: var(--primary);
+            background-color: var(--bg);
+        }
+
+        .note-title {
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+
+        .note-preview {
+            color: var(--text-light);
+            font-size: 0.875rem;
+            overflow: hidden;
+            display: -webkit-box;
+            line-clamp: 2;
+            -webkit-box-orient: vertical;
+        }
+
+        .note-editor {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .note-editor-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .note-title-input {
+            font-size: 1.25rem;
+            font-weight: 600;
+            border: none;
+            background: none;
+            color: var(--text);
+            width: 100%;
+            padding: 0.5rem 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .note-title-input:focus {
+            outline: none;
+            border-bottom-color: var(--primary);
+        }
+
+        .note-content {
+            min-height: 400px;
+            padding: 1rem;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            background-color: var(--bg);
+            color: var(--text);
+            resize: vertical;
+            font-family: inherit;
+        }
+
+        .note-content:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        .note-tags {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .tag {
+            background-color: var(--bg-secondary);
+            padding: 0.25rem 0.5rem;
+            border-radius: 1rem;
+            font-size: 0.75rem;
+            color: var(--text-light);
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+        }
+
+        .tag button {
+            background: none;
+            border: none;
+            cursor: pointer;
+            color: var(--text-light);
+            font-size: 0.875rem;
+        }
+
+        /* Stats */
+        .stats-container {
+            display: grid;
+            grid-template-columns: repeat(1, 1fr);
+            gap: 1.5rem;
+        }
+
+        @media (min-width: 768px) {
+            .stats-container {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        .chart-container {
+            height: 300px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: var(--bg-secondary);
+            border-radius: var(--radius);
+        }
+
+        .badges-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+            gap: 1rem;
+        }
+
+        .badge {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 1rem;
+            background-color: var(--bg-secondary);
+            border-radius: var(--radius);
+            text-align: center;
+        }
+
+        .badge-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            background-color: var(--primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 1.5rem;
+        }
+
+        .badge.locked {
+            opacity: 0.5;
+        }
+
+        .badge.locked .badge-icon {
+            background-color: var(--text-light);
+        }
+
+        /* Settings */
+        .settings-container {
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+        }
+
+        .settings-section {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .settings-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .settings-item:last-child {
+            border-bottom: none;
+        }
+
+        .setting-info {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+
+        .setting-title {
+            font-weight: 500;
+        }
+
+        .setting-description {
+            font-size: 0.875rem;
+            color: var(--text-light);
+        }
+
+        .toggle {
+            position: relative;
+            display: inline-block;
+            width: 50px;
+            height: 24px;
+        }
+
+        .toggle input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: var(--border);
+            transition: .4s;
+            border-radius: 24px;
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 16px;
+            width: 16px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+
+        input:checked + .slider {
+            background-color: var(--primary);
+        }
+
+        input:checked + .slider:before {
+            transform: translateX(26px);
+        }
+
+        select {
+            padding: 0.5rem;
+            border-radius: var(--radius);
+            border: 1px solid var(--border);
+            background-color: var(--bg);
+            color: var(--text);
+        }
+
+        /* Modals */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background-color: var(--bg);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            padding: 2rem;
+            max-width: 500px;
+            width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+
+        .modal-title {
+            font-size: 1.5rem;
+            font-weight: 600;
+        }
+
+        .close-modal {
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: var(--text-light);
+        }
+
+        .form-group {
+            margin-bottom: 1rem;
+        }
+
+        .form-label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            background-color: var(--bg);
+            color: var(--text);
+        }
+
+        .form-input:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        .form-actions {
+            display: flex;
+            gap: 1rem;
+            justify-content: flex-end;
+            margin-top: 1.5rem;
+        }
+
+        /* Install Prompt */
+        .install-prompt {
+            position: fixed;
+            bottom: 1rem;
+            right: 1rem;
+            background-color: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            padding: 1rem;
+            max-width: 320px;
+            z-index: 1000;
+            display: none;
+        }
+
+        .install-prompt.show {
+            display: block;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        @keyframes slideIn {
+            from { transform: translateY(100%); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        .install-header {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .install-title {
+            font-weight: 600;
+        }
+
+        .install-actions {
+            display: flex;
+            gap: 0.5rem;
+            margin-top: 1rem;
+        }
+
+        /* Footer */
+        footer {
+            background-color: var(--bg-secondary);
+            border-top: 1px solid var(--border);
+            padding: 1.5rem 0;
+            text-align: center;
+            color: var(--text-light);
+            font-size: 0.875rem;
+        }
+
+        /* Mobile Navigation */
+        .mobile-nav {
+            display: none;
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background-color: var(--bg);
+            border-top: 1px solid var(--border);
+            padding: 0.5rem;
+            z-index: 100;
+        }
+
+        .mobile-nav-links {
+            display: flex;
+            justify-content: space-around;
+        }
+
+        .mobile-nav-link {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.25rem;
+            text-decoration: none;
+            color: var(--text-light);
+            font-size: 0.75rem;
+            padding: 0.5rem;
+            border-radius: var(--radius);
+            transition: all 0.2s;
+        }
+
+        .mobile-nav-link.active {
+            color: var(--primary);
+            background-color: var(--bg-secondary);
+        }
+
+        .mobile-nav-icon {
+            font-size: 1.25rem;
+        }
+
+        @media (max-width: 768px) {
+            .nav-links, .nav-actions .btn {
+                display: none;
+            }
+
+            .mobile-nav {
+                display: block;
+            }
+
+            main {
+                padding-bottom: 80px;
+            }
+        }
+
+        /* Focus Mode Fullscreen */
+        .focus-mode-fullscreen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            color: white;
+            z-index: 1000;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+        }
+
+        .focus-mode-fullscreen.active {
+            display: flex;
+        }
+
+        .focus-timer-large {
+            font-size: 6rem;
+            font-weight: 700;
+            margin: 2rem 0;
+        }
+
+        .focus-session-info {
+            font-size: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .focus-controls {
+            display: flex;
+            gap: 1rem;
+        }
+
+        .exit-focus {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+        }
+
+        /* Security Warning */
+        .security-warning {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.9);
+            color: white;
+            z-index: 9999;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 2rem;
+        }
+
+        .security-warning.active {
+            display: flex;
+        }
+
+        .security-icon {
+            font-size: 4rem;
+            margin-bottom: 2rem;
+        }
+
+        .security-title {
+            font-size: 2rem;
+            margin-bottom: 1rem;
+            color: #ef4444;
+        }
+
+        .security-message {
+            font-size: 1.2rem;
+            max-width: 600px;
+            margin-bottom: 2rem;
+            line-height: 1.6;
+        }
+
+        /* Toast Messages */
+        .toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: var(--primary);
+            color: white;
+            padding: 1rem 1.5rem;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            z-index: 1001;
+            animation: slideInRight 0.3s ease-out;
+        }
+
+        @keyframes slideInRight {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        @keyframes slideOutRight {
+            from { transform: translateX(0); opacity: 1; }
+            to { transform: translateX(100%); opacity: 0; }
+        }
+
+        /* Empty States */
+        .empty-state {
+            text-align: center;
+            padding: 3rem 1rem;
+            color: var(--text-light);
+        }
+
+        .empty-state-icon {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            opacity: 0.5;
+        }
+    </style>
+</head>
+<body>
+    <!-- Security Warning -->
+    <div class="security-warning" id="security-warning">
+        <div class="security-icon">🚫</div>
+        <h1 class="security-title">Security Violation Detected</h1>
+        <p class="security-message">
+            Unauthorized access attempt detected. StudySync has been locked to protect your data.
+            Please close any developer tools and refresh the page to continue using the application.
+        </p>
+        <button class="btn btn-primary" onclick="location.reload()">Refresh Application</button>
+    </div>
+
+    <!-- Add Session Modal -->
+    <div class="modal" id="session-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title" id="session-modal-title">Add Study Session</h2>
+                <button class="close-modal" id="close-session-modal">&times;</button>
+            </div>
+            <form id="session-form">
+                <input type="hidden" id="session-id">
+                <div class="form-group">
+                    <label class="form-label" for="session-subject">Subject</label>
+                    <input type="text" class="form-input" id="session-subject" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="session-topic">Topic</label>
+                    <input type="text" class="form-input" id="session-topic" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="session-date">Date</label>
+                    <input type="date" class="form-input" id="session-date" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="session-start-time">Start Time</label>
+                    <input type="time" class="form-input" id="session-start-time" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="session-end-time">End Time</label>
+                    <input type="time" class="form-input" id="session-end-time" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="session-priority">Priority</label>
+                    <select class="form-input" id="session-priority">
+                        <option value="low">Low</option>
+                        <option value="medium">Medium</option>
+                        <option value="high">High</option>
+                    </select>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary" id="cancel-session">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Session</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <header>
+        <div class="container">
+            <div class="nav-container">
+                <div class="logo">
+                    <span>📚</span>
+                    StudySync
+                </div>
+                <nav class="nav-links">
+                    <a href="#" class="nav-link active" data-page="dashboard">Dashboard</a>
+                    <a href="#" class="nav-link" data-page="planner">Planner</a>
+                    <a href="#" class="nav-link" data-page="focus">Focus</a>
+                    <a href="#" class="nav-link" data-page="notes">Notes</a>
+                    <a href="#" class="nav-link" data-page="stats">Stats</a>
+                    <a href="#" class="nav-link" data-page="settings">Settings</a>
+                </nav>
+                <div class="nav-actions">
+                    <button class="icon-btn" id="theme-toggle">
+                        <span>🌙</span>
+                    </button>
+                    <button class="btn btn-primary" id="install-btn" style="display: none;">
+                        Install App
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="container">
+        <!-- Dashboard -->
+        <section id="dashboard" class="page active">
+            <div class="page-header">
+                <h1 class="page-title">Dashboard</h1>
+                <p class="page-description">Welcome back! Here's your study overview for today.</p>
+            </div>
+            <div class="dashboard-grid">
+                <div class="card quote-card">
+                    <div class="quote-text" id="daily-quote">"The secret of getting ahead is getting started."</div>
+                    <div class="quote-author" id="quote-author">- Mark Twain</div>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <h2 class="card-title">Today's Sessions</h2>
+                        <button class="btn btn-secondary" id="add-session-btn">Add Session</button>
+                    </div>
+                    <div class="sessions-list" id="today-sessions">
+                        <!-- Sessions will be loaded here -->
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <h2 class="card-title">Quick Stats</h2>
+                    </div>
+                    <div class="stats-grid">
+                        <div class="stat-item">
+                            <div class="stat-value" id="today-time">0h 0m</div>
+                            <div class="stat-label">Today</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value" id="week-time">0h</div>
+                            <div class="stat-label">This Week</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value" id="streak-days">0</div>
+                            <div class="stat-label">Day Streak</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value" id="focus-rate">0%</div>
+                            <div class="stat-label">Focus Rate</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <h2 class="card-title">Upcoming Deadlines</h2>
+                    </div>
+                    <div class="sessions-list" id="deadlines-list">
+                        <!-- Deadlines will be loaded here -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Planner -->
+        <section id="planner" class="page">
+            <div class="page-header">
+                <h1 class="page-title">Study Planner</h1>
+                <p class="page-description">Plan your study sessions and manage your schedule.</p>
+            </div>
+            <div class="planner-header">
+                <h2 id="current-month">October 2023</h2>
+                <div>
+                    <button class="btn btn-secondary" id="today-btn">Today</button>
+                    <button class="btn btn-primary" id="add-planner-session">Add Session</button>
+                </div>
+            </div>
+            <div class="calendar" id="calendar">
+                <!-- Calendar will be generated here -->
+            </div>
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title" id="selected-date-title">Today's Sessions</h2>
+                </div>
+                <div class="sessions-list" id="planner-sessions">
+                    <!-- Sessions will be loaded here -->
+                </div>
+            </div>
+        </section>
+
+        <!-- Focus Mode -->
+        <section id="focus" class="page">
+            <div class="page-header">
+                <h1 class="page-title">Focus Mode</h1>
+                <p class="page-description">Eliminate distractions and boost productivity.</p>
+            </div>
+            <div class="focus-container">
+                <div class="timer-mode">
+                    <button class="mode-btn active" data-mode="pomodoro">Pomodoro</button>
+                    <button class="mode-btn" data-mode="short-break">Short Break</button>
+                    <button class="mode-btn" data-mode="long-break">Long Break</button>
+                </div>
+                <div class="timer-display" id="timer-display">25:00</div>
+                <div class="timer-controls">
+                    <button class="btn btn-primary" id="start-focus">Start Focus Session</button>
+                    <button class="btn btn-secondary" id="focus-settings">Settings</button>
+                </div>
+                <div class="card" style="width: 100%;">
+                    <div class="card-header">
+                        <h2 class="card-title">Distraction Control</h2>
+                    </div>
+                    <div class="distraction-controls">
+                        <div class="distraction-item">
+                            <input type="checkbox" id="block-social" checked>
+                            <label for="block-social">Block Social Media</label>
+                        </div>
+                        <div class="distraction-item">
+                            <input type="checkbox" id="block-news" checked>
+                            <label for="block-news">Block News Sites</label>
+                        </div>
+                        <div class="distraction-item">
+                            <input type="checkbox" id="enable-sounds">
+                            <label for="enable-sounds">Focus Sounds</label>
+                        </div>
+                        <div class="distraction-item">
+                            <input type="checkbox" id="fullscreen" checked>
+                            <label for="fullscreen">Fullscreen Mode</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Notes -->
+        <section id="notes" class="page">
+            <div class="page-header">
+                <h1 class="page-title">Notes</h1>
+                <p class="page-description">Create and organize your study notes.</p>
+            </div>
+            <div class="notes-container">
+                <div class="card">
+                    <div class="card-header">
+                        <h2 class="card-title">Your Notes</h2>
+                        <button class="btn btn-primary" id="new-note">New Note</button>
+                    </div>
+                    <div class="notes-list" id="notes-list">
+                        <!-- Notes will be loaded here -->
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="note-editor">
+                        <div class="note-editor-header">
+                            <input type="text" class="note-title-input" id="note-title" placeholder="Note Title">
+                            <button class="btn btn-primary" id="save-note">Save</button>
+                        </div>
+                        <div class="note-tags" id="note-tags">
+                            <!-- Tags will be loaded here -->
+                        </div>
+                        <textarea class="note-content" id="note-content" placeholder="Start typing your note here..."></textarea>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Stats -->
+        <section id="stats" class="page">
+            <div class="page-header">
+                <h1 class="page-title">Statistics</h1>
+                <p class="page-description">Track your progress and achievements.</p>
+            </div>
+            <div class="stats-container">
+                <div class="card">
+                    <div class="card-header">
+                        <h2 class="card-title">Study Time</h2>
+                        <select id="time-range">
+                            <option value="week">This Week</option>
+                            <option value="month">This Month</option>
+                            <option value="all">All Time</option>
+                        </select>
+                    </div>
+                    <div class="chart-container" id="study-time-chart">
+                        <div style="text-align: center;">
+                            <div>📊</div>
+                            <p>Study Time Chart</p>
+                            <p style="font-size: 0.875rem; color: var(--text-light);">(Chart would display here in a full implementation)</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <h2 class="card-title">Subject Distribution</h2>
+                    </div>
+                    <div class="chart-container" id="subject-chart">
+                        <div style="text-align: center;">
+                            <div>📈</div>
+                            <p>Subject Distribution Chart</p>
+                            <p style="font-size: 0.875rem; color: var(--text-light);">(Pie chart would display here)</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <h2 class="card-title">Achievements</h2>
+                    </div>
+                    <div class="badges-grid" id="badges-grid">
+                        <!-- Badges will be loaded here -->
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <h2 class="card-title">Focus Analytics</h2>
+                    </div>
+                    <div class="stats-grid">
+                        <div class="stat-item">
+                            <div class="stat-value" id="focus-rate-stat">0%</div>
+                            <div class="stat-label">Focus Rate</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value" id="total-sessions">0</div>
+                            <div class="stat-label">Sessions</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value" id="avg-session">0h 0m</div>
+                            <div class="stat-label">Avg. Session</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value" id="current-streak">0</div>
+                            <div class="stat-label">Day Streak</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Settings -->
+        <section id="settings" class="page">
+            <div class="page-header">
+                <h1 class="page-title">Settings</h1>
+                <p class="page-description">Customize your StudySync experience.</p>
+            </div>
+            <div class="settings-container">
+                <div class="card">
+                    <h2 class="card-title" style="margin-bottom: 1rem;">General</h2>
+                    <div class="settings-section">
+                        <div class="settings-item">
+                            <div class="setting-info">
+                                <div class="setting-title">Dark Mode</div>
+                                <div class="setting-description">Switch between light and dark themes</div>
+                            </div>
+                            <label class="toggle">
+                                <input type="checkbox" id="dark-mode-toggle">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                        <div class="settings-item">
+                            <div class="setting-info">
+                                <div class="setting-title">Notifications</div>
+                                <div class="setting-description">Receive study reminders and alerts</div>
+                            </div>
+                            <label class="toggle">
+                                <input type="checkbox" id="notifications-toggle" checked>
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                        <div class="settings-item">
+                            <div class="setting-info">
+                                <div class="setting-title">Sound Alerts</div>
+                                <div class="setting-description">Play sounds for session start/end</div>
+                            </div>
+                            <label class="toggle">
+                                <input type="checkbox" id="sounds-toggle" checked>
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                <div class="card">
+                    <h2 class="card-title" style="margin-bottom: 1rem;">Focus Mode</h2>
+                    <div class="settings-section">
+                        <div class="settings-item">
+                            <div class="setting-info">
+                                <div class="setting-title">Pomodoro Duration</div>
+                                <div class="setting-description">Length of focus sessions</div>
+                            </div>
+                            <select id="pomodoro-duration">
+                                <option value="25">25 minutes</option>
+                                <option value="30">30 minutes</option>
+                                <option value="45">45 minutes</option>
+                                <option value="60">60 minutes</option>
+                            </select>
+                        </div>
+                        <div class="settings-item">
+                            <div class="setting-info">
+                                <div class="setting-title">Short Break</div>
+                                <div class="setting-description">Length of short breaks</div>
+                            </div>
+                            <select id="short-break-duration">
+                                <option value="5">5 minutes</option>
+                                <option value="10">10 minutes</option>
+                                <option value="15">15 minutes</option>
+                            </select>
+                        </div>
+                        <div class="settings-item">
+                            <div class="setting-info">
+                                <div class="setting-title">Long Break</div>
+                                <div class="setting-description">Length of long breaks</div>
+                            </div>
+                            <select id="long-break-duration">
+                                <option value="15">15 minutes</option>
+                                <option value="20">20 minutes</option>
+                                <option value="30">30 minutes</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="card">
+                    <h2 class="card-title" style="margin-bottom: 1rem;">Data & Sync</h2>
+                    <div class="settings-section">
+                        <div class="settings-item">
+                            <div class="setting-info">
+                                <div class="setting-title">Cloud Sync</div>
+                                <div class="setting-description">Backup your data to the cloud</div>
+                            </div>
+                            <label class="toggle">
+                                <input type="checkbox" id="sync-toggle">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                        <div class="settings-item">
+                            <div class="setting-info">
+                                <div class="setting-title">Export Data</div>
+                                <div class="setting-description">Download your study data as CSV</div>
+                            </div>
+                            <button class="btn btn-secondary" id="export-data">Export</button>
+                        </div>
+                        <div class="settings-item">
+                            <div class="setting-info">
+                                <div class="setting-title">Clear Data</div>
+                                <div class="setting-description">Delete all your study data</div>
+                            </div>
+                            <button class="btn btn-danger" id="clear-data">Clear All Data</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Focus Mode Fullscreen -->
+    <div class="focus-mode-fullscreen" id="focus-fullscreen">
+        <button class="exit-focus btn btn-secondary" id="exit-focus">Exit</button>
+        <div class="focus-session-info" id="focus-session-info">Ready to Focus!</div>
+        <div class="focus-timer-large" id="focus-timer">25:00</div>
+        <div class="focus-controls">
+            <button class="btn btn-secondary" id="pause-focus">Pause</button>
+            <button class="btn btn-primary" id="end-focus">End Session</button>
+        </div>
+    </div>
+
+    <!-- Install Prompt -->
+    <div class="install-prompt" id="install-prompt">
+        <div class="install-header">
+            <span>📱</span>
+            <div class="install-title">Install StudySync</div>
+        </div>
+        <p>Install StudySync for faster access and offline functionality.</p>
+        <div class="install-actions">
+            <button class="btn btn-secondary" id="install-later">Later</button>
+            <button class="btn btn-primary" id="install-now">Install</button>
+        </div>
+    </div>
+
+    <!-- Mobile Navigation -->
+    <div class="mobile-nav">
+        <div class="mobile-nav-links">
+            <a href="#" class="mobile-nav-link active" data-page="dashboard">
+                <span class="mobile-nav-icon">📊</span>
+                <span>Dashboard</span>
+            </a>
+            <a href="#" class="mobile-nav-link" data-page="planner">
+                <span class="mobile-nav-icon">📅</span>
+                <span>Planner</span>
+            </a>
+            <a href="#" class="mobile-nav-link" data-page="focus">
+                <span class="mobile-nav-icon">🎯</span>
+                <span>Focus</span>
+            </a>
+            <a href="#" class="mobile-nav-link" data-page="notes">
+                <span class="mobile-nav-icon">📝</span>
+                <span>Notes</span>
+            </a>
+            <a href="#" class="mobile-nav-link" data-page="stats">
+                <span class="mobile-nav-icon">📈</span>
+                <span>Stats</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer>
+        <div class="container">
+            <p>StudySync &copy; 2025 - Your Personal Study Assistant contact us : <a href="www.nivratech.online">www.nivratech.online</a></p>
+        </div>
+    </footer>
+
+    <script>
+        // Security and Data Management
+        class SecureStorage {
+            constructor() {
+                this.encryptionKey = 'studysync-secure-key-2023';
+                this.securityCheckInterval = null;
+                this.initSecurity();
+            }
+
+            // Initialize security measures
+            initSecurity() {
+                this.detectDevTools();
+                this.preventInspection();
+                this.startSecurityMonitoring();
+            }
+
+            // Detect if DevTools is open
+            detectDevTools() {
+                const element = new Image();
+                Object.defineProperty(element, 'id', {
+                    get: () => {
+                        this.showSecurityWarning();
+                    }
+                });
+                console.log('%c', element);
+            }
+
+            // Prevent right-click and F12
+            preventInspection() {
+                document.addEventListener('contextmenu', (e) => {
+                    e.preventDefault();
+                    return false;
+                });
+
+                document.addEventListener('keydown', (e) => {
+                    // Disable F12, Ctrl+Shift+I, Ctrl+Shift+J, Ctrl+U
+                    if (e.key === 'F12' || 
+                        (e.ctrlKey && e.shiftKey && e.key === 'I') ||
+                        (e.ctrlKey && e.shiftKey && e.key === 'J') ||
+                        (e.ctrlKey && e.key === 'U')) {
+                        e.preventDefault();
+                        this.showSecurityWarning();
+                        return false;
+                    }
+                });
+            }
+
+            // Start continuous security monitoring
+            startSecurityMonitoring() {
+                this.securityCheckInterval = setInterval(() => {
+                    this.checkDebugger();
+                    this.checkWindowSize();
+                }, 1000);
+            }
+
+            // Check if debugger is attached
+            checkDebugger() {
+                const start = Date.now();
+                debugger;
+                const end = Date.now();
+                if (end - start > 100) {
+                    this.showSecurityWarning();
+                }
+            }
+
+            // Check for window resize (common DevTools behavior)
+            checkWindowSize() {
+                if (window.outerHeight - window.innerHeight > 200 || 
+                    window.outerWidth - window.innerWidth > 200) {
+                    this.showSecurityWarning();
+                }
+            }
+
+            // Show security warning
+            showSecurityWarning() {
+                document.getElementById('security-warning').classList.add('active');
+                // Clear all data if security is compromised
+                this.clearAllData();
+            }
+
+            // Encrypt data before storing
+            encrypt(data) {
+                try {
+                    return CryptoJS.AES.encrypt(JSON.stringify(data), this.encryptionKey).toString();
+                } catch (error) {
+                    console.error('Encryption error:', error);
+                    return null;
+                }
+            }
+
+            // Decrypt data after retrieval
+            decrypt(encryptedData) {
+                try {
+                    const bytes = CryptoJS.AES.decrypt(encryptedData, this.encryptionKey);
+                    return JSON.parse(bytes.toString(CryptoJS.enc.Utf8));
+                } catch (error) {
+                    console.error('Decryption error:', error);
+                    return null;
+                }
+            }
+
+            // Save data to localStorage with encryption
+            setItem(key, data) {
+                try {
+                    const encrypted = this.encrypt(data);
+                    if (encrypted) {
+                        localStorage.setItem(`ss_${key}`, encrypted);
+                        return true;
+                    }
+                } catch (error) {
+                    console.error('Storage error:', error);
+                }
+                return false;
+            }
+
+            // Retrieve and decrypt data from localStorage
+            getItem(key) {
+                try {
+                    const encrypted = localStorage.getItem(`ss_${key}`);
+                    if (encrypted) {
+                        return this.decrypt(encrypted);
+                    }
+                } catch (error) {
+                    console.error('Retrieval error:', error);
+                }
+                return null;
+            }
+
+            // Remove item from storage
+            removeItem(key) {
+                try {
+                    localStorage.removeItem(`ss_${key}`);
+                } catch (error) {
+                    console.error('Removal error:', error);
+                }
+            }
+
+            // Clear all StudySync data
+            clearAllData() {
+                try {
+                    Object.keys(localStorage).forEach(key => {
+                        if (key.startsWith('ss_')) {
+                            localStorage.removeItem(key);
+                        }
+                    });
+                } catch (error) {
+                    console.error('Clear data error:', error);
+                }
+            }
+        }
+
+        // Application Data Management
+        class StudySyncApp {
+            constructor() {
+                this.storage = new SecureStorage();
+                this.currentPage = 'dashboard';
+                this.currentNoteId = null;
+                this.focusTimer = null;
+                this.focusTimeLeft = 25 * 60; // 25 minutes in seconds
+                this.isFocusRunning = false;
+                this.focusMode = 'pomodoro';
+                this.deferredPrompt = null;
+                this.selectedDate = new Date().toISOString().split('T')[0];
+                this.editingSessionId = null;
+                
+                this.init();
+            }
+
+            // Initialize the application
+            init() {
+                this.setupEventListeners();
+                this.loadUserData();
+                this.setupServiceWorker();
+                this.generateCalendar();
+                this.loadNotes();
+                this.loadSessions();
+                this.updateStats();
+                this.loadDailyQuote();
+                this.loadBadges();
+                
+                // Check if app is already installed
+                this.checkInstallStatus();
+                
+                // Show install prompt after a delay
+                setTimeout(() => {
+                    this.showInstallPrompt();
+                }, 5000);
+            }
+
+            // Set up all event listeners
+            setupEventListeners() {
+                // Navigation
+                document.querySelectorAll('.nav-link, .mobile-nav-link').forEach(link => {
+                    link.addEventListener('click', (e) => {
+                        e.preventDefault();
+                        const page = link.getAttribute('data-page');
+                        this.navigateTo(page);
+                    });
+                });
+
+                // Theme toggles
+                document.getElementById('theme-toggle').addEventListener('click', () => this.toggleTheme());
+                document.getElementById('dark-mode-toggle').addEventListener('change', () => this.toggleTheme());
+
+                // Install prompt
+                document.getElementById('install-now').addEventListener('click', () => this.installApp());
+                document.getElementById('install-later').addEventListener('click', () => this.hideInstallPrompt());
+
+                // Focus mode
+                document.getElementById('start-focus').addEventListener('click', () => this.startFocusMode());
+                document.getElementById('exit-focus').addEventListener('click', () => this.exitFocusMode());
+                document.getElementById('pause-focus').addEventListener('click', () => this.toggleFocusPause());
+                document.getElementById('end-focus').addEventListener('click', () => this.endFocusSession());
+                
+                // Focus mode buttons
+                document.querySelectorAll('.mode-btn').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        this.setFocusMode(e.target.getAttribute('data-mode'));
+                    });
+                });
+
+                // Notes
+                document.getElementById('new-note').addEventListener('click', () => this.createNewNote());
+                document.getElementById('save-note').addEventListener('click', () => this.saveNote());
+                document.getElementById('note-title').addEventListener('input', () => this.handleNoteChange());
+                document.getElementById('note-content').addEventListener('input', () => this.handleNoteChange());
+
+                // Sessions
+                document.getElementById('add-session-btn').addEventListener('click', () => this.showAddSessionModal());
+                document.getElementById('add-planner-session').addEventListener('click', () => this.showAddSessionModal());
+                document.getElementById('today-btn').addEventListener('click', () => this.goToToday());
+
+                // Session modal
+                document.getElementById('close-session-modal').addEventListener('click', () => this.hideSessionModal());
+                document.getElementById('cancel-session').addEventListener('click', () => this.hideSessionModal());
+                document.getElementById('session-form').addEventListener('submit', (e) => this.saveSession(e));
+
+                // Settings
+                document.getElementById('export-data').addEventListener('click', () => this.exportData());
+                document.getElementById('clear-data').addEventListener('click', () => this.clearData());
+                document.getElementById('pomodoro-duration').addEventListener('change', (e) => this.updateFocusSettings());
+                document.getElementById('short-break-duration').addEventListener('change', (e) => this.updateFocusSettings());
+                document.getElementById('long-break-duration').addEventListener('change', (e) => this.updateFocusSettings());
+
+                // Settings toggles
+                document.getElementById('notifications-toggle').addEventListener('change', (e) => this.saveSetting('notifications', e.target.checked));
+                document.getElementById('sounds-toggle').addEventListener('change', (e) => this.saveSetting('soundAlerts', e.target.checked));
+                document.getElementById('sync-toggle').addEventListener('change', (e) => this.saveSetting('cloudSync', e.target.checked));
+
+                // Before install prompt event
+                window.addEventListener('beforeinstallprompt', (e) => {
+                    e.preventDefault();
+                    this.deferredPrompt = e;
+                    document.getElementById('install-btn').style.display = 'inline-flex';
+                    
+                    document.getElementById('install-btn').addEventListener('click', () => {
+                        document.getElementById('install-btn').style.display = 'none';
+                        e.prompt();
+                        e.userChoice.then((choiceResult) => {
+                            if (choiceResult.outcome === 'accepted') {
+                                console.log('User accepted the install prompt');
+                            } else {
+                                console.log('User dismissed the install prompt');
+                            }
+                            this.deferredPrompt = null;
+                        });
+                    });
+                });
+
+                // App installed event
+                window.addEventListener('appinstalled', () => {
+                    console.log('StudySync was installed');
+                    document.getElementById('install-btn').style.display = 'none';
+                    this.deferredPrompt = null;
+                    this.hideInstallPrompt();
+                });
+
+                // Time range selector
+                document.getElementById('time-range').addEventListener('change', () => this.updateStats());
+            }
+
+            // Navigation function
+            navigateTo(page) {
+                // Hide all pages
+                document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+                
+                // Show selected page
+                document.getElementById(page).classList.add('active');
+                
+                // Update active nav link
+                document.querySelectorAll('.nav-link, .mobile-nav-link').forEach(link => {
+                    if (link.getAttribute('data-page') === page) {
+                        link.classList.add('active');
+                    } else {
+                        link.classList.remove('active');
+                    }
+                });
+                
+                // Update current page
+                this.currentPage = page;
+
+                // Page-specific initializations
+                if (page === 'planner') {
+                    this.generateCalendar();
+                } else if (page === 'stats') {
+                    this.updateStats();
+                }
+            }
+
+            // Theme management
+            toggleTheme() {
+                const currentTheme = document.documentElement.getAttribute('data-theme') || 'light';
+                const newTheme = currentTheme === 'light' ? 'dark' : 'light';
+                this.setTheme(newTheme);
+            }
+
+            setTheme(theme) {
+                document.documentElement.setAttribute('data-theme', theme);
+                this.storage.setItem('theme', theme);
+                
+                // Update toggle state
+                document.getElementById('dark-mode-toggle').checked = theme === 'dark';
+                
+                // Update theme toggle icon
+                const icon = theme === 'dark' ? '☀️' : '🌙';
+                document.getElementById('theme-toggle').innerHTML = `<span>${icon}</span>`;
+            }
+
+            // Install prompt management
+            showInstallPrompt() {
+                const promptDismissed = this.storage.getItem('installPromptDismissed');
+                if (!this.isAppInstalled() && !promptDismissed) {
+                    document.getElementById('install-prompt').classList.add('show');
+                }
+            }
+
+            hideInstallPrompt() {
+                document.getElementById('install-prompt').classList.remove('show');
+                this.storage.setItem('installPromptDismissed', 'true');
+                const sevenDays = 7 * 24 * 60 * 60 * 1000;
+                setTimeout(() => {
+                    this.storage.removeItem('installPromptDismissed');
+                }, sevenDays);
+            }
+
+            installApp() {
+                if (this.deferredPrompt) {
+                    this.deferredPrompt.prompt();
+                    this.deferredPrompt.userChoice.then((choiceResult) => {
+                        if (choiceResult.outcome === 'accepted') {
+                            console.log('User accepted the install prompt');
+                        } else {
+                            console.log('User dismissed the install prompt');
+                        }
+                        this.deferredPrompt = null;
+                    });
+                }
+                this.hideInstallPrompt();
+            }
+
+            checkInstallStatus() {
+                if (this.isAppInstalled()) {
+                    document.getElementById('install-btn').style.display = 'none';
+                }
+            }
+
+            isAppInstalled() {
+                return window.matchMedia('(display-mode: standalone)').matches || 
+                       window.navigator.standalone === true;
+            }
+
+            // Focus mode functionality
+            setFocusMode(mode) {
+                this.focusMode = mode;
+                
+                // Update active button
+                document.querySelectorAll('.mode-btn').forEach(btn => {
+                    btn.classList.remove('active');
+                });
+                document.querySelector(`[data-mode="${mode}"]`).classList.add('active');
+                
+                // Set timer based on mode
+                let minutes;
+                switch(mode) {
+                    case 'pomodoro':
+                        minutes = parseInt(this.storage.getItem('pomodoroDuration') || '25');
+                        break;
+                    case 'short-break':
+                        minutes = parseInt(this.storage.getItem('shortBreakDuration') || '5');
+                        break;
+                    case 'long-break':
+                        minutes = parseInt(this.storage.getItem('longBreakDuration') || '15');
+                        break;
+                }
+                
+                this.focusTimeLeft = minutes * 60;
+                this.updateTimerDisplay();
+            }
+
+            startFocusMode() {
+                // Check if fullscreen mode is enabled
+                const fullscreenEnabled = document.getElementById('fullscreen').checked;
+                
+                if (fullscreenEnabled) {
+                    document.getElementById('focus-fullscreen').classList.add('active');
+                }
+                
+                this.isFocusRunning = true;
+                this.startFocusTimer();
+                
+                // Set session info
+                const activeSession = this.getActiveSession();
+                if (activeSession) {
+                    document.getElementById('focus-session-info').textContent = 
+                        `${activeSession.subject} - ${activeSession.topic}`;
+                } else {
+                    document.getElementById('focus-session-info').textContent = 'Custom Focus Session';
+                }
+
+                this.showToast('Focus session started! 🎯');
+            }
+
+            exitFocusMode() {
+                document.getElementById('focus-fullscreen').classList.remove('active');
+                this.isFocusRunning = false;
+                this.stopFocusTimer();
+            }
+
+            toggleFocusPause() {
+                this.isFocusRunning = !this.isFocusRunning;
+                const button = document.getElementById('pause-focus');
+                button.textContent = this.isFocusRunning ? 'Pause' : 'Resume';
+                
+                if (this.isFocusRunning) {
+                    this.startFocusTimer();
+                    this.showToast('Focus session resumed');
+                } else {
+                    this.stopFocusTimer();
+                    this.showToast('Focus session paused');
+                }
+            }
+
+            endFocusSession() {
+                this.exitFocusMode();
+                this.recordFocusSession();
+                this.updateStats();
+                this.showToast('Focus session completed! 🎉');
+            }
+
+            startFocusTimer() {
+                this.stopFocusTimer();
+                this.focusTimer = setInterval(() => {
+                    if (this.focusTimeLeft > 0) {
+                        this.focusTimeLeft--;
+                        this.updateTimerDisplay();
+                    } else {
+                        this.focusTimeComplete();
+                    }
+                }, 1000);
+            }
+
+            stopFocusTimer() {
+                if (this.focusTimer) {
+                    clearInterval(this.focusTimer);
+                    this.focusTimer = null;
+                }
+            }
+
+            updateTimerDisplay() {
+                const minutes = Math.floor(this.focusTimeLeft / 60);
+                const seconds = this.focusTimeLeft % 60;
+                const display = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+                
+                document.getElementById('timer-display').textContent = display;
+                document.getElementById('focus-timer').textContent = display;
+            }
+
+            focusTimeComplete() {
+                this.stopFocusTimer();
+                
+                // Play completion sound if enabled
+                if (this.storage.getItem('soundAlerts') !== false) {
+                    this.playCompletionSound();
+                }
+                
+                // Show notification
+                if (this.storage.getItem('notifications') !== false && 'Notification' in window) {
+                    if (Notification.permission === 'granted') {
+                        new Notification('Focus Session Complete!', { 
+                            body: 'Time for a break!', 
+                            icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">📚</text></svg>' 
+                        });
+                    } else if (Notification.permission !== 'denied') {
+                        Notification.requestPermission().then(permission => {
+                            if (permission === 'granted') {
+                                new Notification('Focus Session Complete!', { 
+                                    body: 'Time for a break!' 
+                                });
+                            }
+                        });
+                    }
+                }
+                
+                this.showToast('Focus session completed! Time for a break 🎉');
+                
+                // Auto-start break if enabled
+                if (this.focusMode === 'pomodoro') {
+                    this.setFocusMode('short-break');
+                    this.startFocusMode();
+                } else {
+                    this.exitFocusMode();
+                }
+            }
+
+            playCompletionSound() {
+                // Create audio context for beep sound
+                try {
+                    const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                    const oscillator = audioContext.createOscillator();
+                    const gainNode = audioContext.createGain();
+                    
+                    oscillator.connect(gainNode);
+                    gainNode.connect(audioContext.destination);
+                    
+                    oscillator.frequency.value = 800;
+                    oscillator.type = 'sine';
+                    
+                    gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 1);
+                    
+                    oscillator.start(audioContext.currentTime);
+                    oscillator.stop(audioContext.currentTime + 1);
+                } catch (error) {
+                    console.log('Audio not supported');
+                }
+            }
+
+            // Notes functionality
+            loadNotes() {
+                const notes = this.storage.getItem('notes') || [];
+                const notesList = document.getElementById('notes-list');
+                
+                notesList.innerHTML = '';
+                
+                if (notes.length === 0) {
+                    notesList.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">📝</div>
+                            <p>No notes yet</p>
+                            <p>Create your first note to get started!</p>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                notes.forEach(note => {
+                    const noteElement = document.createElement('div');
+                    noteElement.className = 'note-item';
+                    noteElement.setAttribute('data-id', note.id);
+                    noteElement.innerHTML = `
+                        <div class="note-title">${note.title || 'Untitled'}</div>
+                        <div class="note-preview">${note.content.substring(0, 100)}...</div>
+                        <div class="note-tags">
+                            ${note.tags ? note.tags.map(tag => `<span class="tag">${tag}</span>`).join('') : ''}
+                        </div>
+                    `;
+                    
+                    noteElement.addEventListener('click', () => this.loadNote(note.id));
+                    notesList.appendChild(noteElement);
+                });
+                
+                // Load first note if available
+                if (notes.length > 0 && !this.currentNoteId) {
+                    this.loadNote(notes[0].id);
+                } else if (notes.length > 0 && this.currentNoteId) {
+                    this.loadNote(this.currentNoteId);
+                }
+            }
+
+            loadNote(noteId) {
+                const notes = this.storage.getItem('notes') || [];
+                const note = notes.find(n => n.id === noteId);
+                
+                if (note) {
+                    this.currentNoteId = noteId;
+                    document.getElementById('note-title').value = note.title || '';
+                    document.getElementById('note-content').value = note.content || '';
+                    
+                    // Update tags display
+                    this.updateTagsDisplay(note.tags || []);
+                    
+                    // Update active note in list
+                    document.querySelectorAll('.note-item').forEach(item => {
+                        item.classList.remove('active');
+                    });
+                    document.querySelector(`[data-id="${noteId}"]`).classList.add('active');
+                }
+            }
+
+            createNewNote() {
+                const newNote = {
+                    id: Date.now().toString(),
+                    title: 'Untitled Note',
+                    content: '',
+                    tags: [],
+                    created: new Date().toISOString(),
+                    updated: new Date().toISOString()
+                };
+                
+                const notes = this.storage.getItem('notes') || [];
+                notes.unshift(newNote);
+                this.storage.setItem('notes', notes);
+                
+                this.loadNotes();
+                this.loadNote(newNote.id);
+                
+                // Focus on title input
+                setTimeout(() => {
+                    document.getElementById('note-title').focus();
+                    document.getElementById('note-title').select();
+                }, 100);
+                
+                this.showToast('New note created!');
+            }
+
+            saveNote() {
+                if (!this.currentNoteId) return;
+                
+                const notes = this.storage.getItem('notes') || [];
+                const noteIndex = notes.findIndex(n => n.id === this.currentNoteId);
+                
+                if (noteIndex !== -1) {
+                    const title = document.getElementById('note-title').value.trim() || 'Untitled Note';
+                    const content = document.getElementById('note-content').value;
+                    
+                    notes[noteIndex].title = title;
+                    notes[noteIndex].content = content;
+                    notes[noteIndex].updated = new Date().toISOString();
+                    
+                    this.storage.setItem('notes', notes);
+                    this.loadNotes();
+                    
+                    this.showToast('Note saved successfully!');
+                }
+            }
+
+            handleNoteChange() {
+                // Auto-save after a delay
+                clearTimeout(this.autoSaveTimeout);
+                this.autoSaveTimeout = setTimeout(() => {
+                    this.saveNote();
+                }, 2000);
+            }
+
+            updateTagsDisplay(tags) {
+                const tagsContainer = document.getElementById('note-tags');
+                tagsContainer.innerHTML = '';
+                
+                tags.forEach(tag => {
+                    const tagElement = document.createElement('span');
+                    tagElement.className = 'tag';
+                    tagElement.innerHTML = `${tag} <button type="button">×</button>`;
+                    tagElement.querySelector('button').addEventListener('click', () => this.removeTag(tag));
+                    tagsContainer.appendChild(tagElement);
+                });
+                
+                const addInput = document.createElement('input');
+                addInput.type = 'text';
+                addInput.placeholder = 'Add tag...';
+                addInput.style.border = 'none';
+                addInput.style.background = 'none';
+                addInput.style.color = 'var(--text)';
+                addInput.style.padding = '0.25rem 0';
+                addInput.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' && e.target.value.trim()) {
+                        this.addTag(e.target.value.trim());
+                        e.target.value = '';
+                    }
+                });
+                
+                tagsContainer.appendChild(addInput);
+            }
+
+            addTag(tag) {
+                if (!this.currentNoteId) return;
+                
+                const notes = this.storage.getItem('notes') || [];
+                const noteIndex = notes.findIndex(n => n.id === this.currentNoteId);
+                
+                if (noteIndex !== -1) {
+                    if (!notes[noteIndex].tags) notes[noteIndex].tags = [];
+                    if (!notes[noteIndex].tags.includes(tag)) {
+                        notes[noteIndex].tags.push(tag);
+                        this.storage.setItem('notes', notes);
+                        this.updateTagsDisplay(notes[noteIndex].tags);
+                        this.showToast(`Tag "${tag}" added`);
+                    }
+                }
+            }
+
+            removeTag(tag) {
+                if (!this.currentNoteId) return;
+                
+                const notes = this.storage.getItem('notes') || [];
+                const noteIndex = notes.findIndex(n => n.id === this.currentNoteId);
+                
+                if (noteIndex !== -1 && notes[noteIndex].tags) {
+                    notes[noteIndex].tags = notes[noteIndex].tags.filter(t => t !== tag);
+                    this.storage.setItem('notes', notes);
+                    this.updateTagsDisplay(notes[noteIndex].tags);
+                    this.showToast(`Tag "${tag}" removed`);
+                }
+            }
+
+            // Sessions and Planner functionality
+            loadSessions() {
+                const sessions = this.storage.getItem('sessions') || [];
+                const today = new Date().toISOString().split('T')[0];
+                
+                // Today's sessions
+                const todaySessions = sessions.filter(session => session.date === today)
+                    .sort((a, b) => a.startTime.localeCompare(b.startTime));
+                
+                this.renderSessionsList(todaySessions, 'today-sessions');
+                
+                // Upcoming deadlines (next 7 days)
+                const nextWeek = new Date();
+                nextWeek.setDate(nextWeek.getDate() + 7);
+                const upcomingDeadlines = sessions
+                    .filter(session => {
+                        const sessionDate = new Date(session.date);
+                        const today = new Date();
+                        return sessionDate >= today && sessionDate <= nextWeek;
+                    })
+                    .sort((a, b) => new Date(a.date) - new Date(b.date))
+                    .slice(0, 5);
+                
+                this.renderDeadlinesList(upcomingDeadlines, 'deadlines-list');
+                
+                // Update planner sessions for selected date
+                this.renderPlannerSessions(this.getSessionsForDate(this.selectedDate));
+            }
+
+            renderSessionsList(sessions, containerId) {
+                const container = document.getElementById(containerId);
+                container.innerHTML = '';
+                
+                if (sessions.length === 0) {
+                    container.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">📅</div>
+                            <p>No sessions scheduled</p>
+                            <p>Add a session to get started!</p>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                sessions.forEach(session => {
+                    const sessionElement = document.createElement('div');
+                    sessionElement.className = 'session-item';
+                    sessionElement.innerHTML = `
+                        <div>
+                            <div class="session-time">${this.formatTime(session.startTime)} - ${this.formatTime(session.endTime)}</div>
+                            <div class="session-subject">${session.subject} - ${session.topic}</div>
+                        </div>
+                        <button class="icon-btn" onclick="app.startSession('${session.id}')">▶️</button>
+                    `;
+                    container.appendChild(sessionElement);
+                });
+            }
+
+            renderDeadlinesList(deadlines, containerId) {
+                const container = document.getElementById(containerId);
+                container.innerHTML = '';
+                
+                if (deadlines.length === 0) {
+                    container.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">⏰</div>
+                            <p>No upcoming deadlines</p>
+                            <p>You're all caught up!</p>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                deadlines.forEach(deadline => {
+                    const daysLeft = Math.ceil((new Date(deadline.date) - new Date()) / (1000 * 60 * 60 * 24));
+                    let priority = 'Low';
+                    let priorityColor = '#10b981';
+                    
+                    if (daysLeft <= 1) {
+                        priority = 'High Priority';
+                        priorityColor = '#ef4444';
+                    } else if (daysLeft <= 3) {
+                        priority = 'Medium';
+                        priorityColor = '#f59e0b';
+                    }
+                    
+                    const deadlineElement = document.createElement('div');
+                    deadlineElement.className = 'session-item';
+                    deadlineElement.innerHTML = `
+                        <div>
+                            <div class="session-time">${daysLeft} day${daysLeft !== 1 ? 's' : ''} left</div>
+                            <div class="session-subject">${deadline.subject} - ${deadline.topic}</div>
+                        </div>
+                        <span class="tag" style="background-color: ${priorityColor}; color: white;">${priority}</span>
+                    `;
+                    container.appendChild(deadlineElement);
+                });
+            }
+
+            getSessionsForDate(date) {
+                const sessions = this.storage.getItem('sessions') || [];
+                return sessions.filter(session => session.date === date)
+                    .sort((a, b) => a.startTime.localeCompare(b.startTime));
+            }
+
+            getActiveSession() {
+                const sessions = this.storage.getItem('sessions') || [];
+                const today = new Date().toISOString().split('T')[0];
+                const now = new Date();
+                const currentTime = now.getHours().toString().padStart(2, '0') + ':' + now.getMinutes().toString().padStart(2, '0');
+                
+                return sessions.find(session => {
+                    return session.date === today && 
+                           session.startTime <= currentTime && 
+                           session.endTime >= currentTime;
+                });
+            }
+
+            startSession(sessionId) {
+                const sessions = this.storage.getItem('sessions') || [];
+                const session = sessions.find(s => s.id === sessionId);
+                
+                if (session) {
+                    // Set focus mode to this session
+                    document.getElementById('focus-session-info').textContent = 
+                        `${session.subject} - ${session.topic}`;
+                    
+                    // Calculate session duration for focus timer
+                    const start = new Date(`2000-01-01T${session.startTime}`);
+                    const end = new Date(`2000-01-01T${session.endTime}`);
+                    const durationMinutes = (end - start) / (1000 * 60);
+                    
+                    // Update focus timer to match session duration
+                    this.focusTimeLeft = durationMinutes * 60;
+                    this.updateTimerDisplay();
+                    
+                    this.startFocusMode();
+                }
+            }
+
+            showAddSessionModal(sessionId = null) {
+                this.editingSessionId = sessionId;
+                const modal = document.getElementById('session-modal');
+                const form = document.getElementById('session-form');
+                const title = document.getElementById('session-modal-title');
+                
+                if (sessionId) {
+                    // Edit mode
+                    title.textContent = 'Edit Study Session';
+                    const sessions = this.storage.getItem('sessions') || [];
+                    const session = sessions.find(s => s.id === sessionId);
+                    
+                    if (session) {
+                        document.getElementById('session-id').value = session.id;
+                        document.getElementById('session-subject').value = session.subject;
+                        document.getElementById('session-topic').value = session.topic;
+                        document.getElementById('session-date').value = session.date;
+                        document.getElementById('session-start-time').value = session.startTime;
+                        document.getElementById('session-end-time').value = session.endTime;
+                        document.getElementById('session-priority').value = session.priority || 'medium';
+                    }
+                } else {
+                    // Add mode
+                    title.textContent = 'Add Study Session';
+                    form.reset();
+                    document.getElementById('session-id').value = '';
+                    document.getElementById('session-date').value = this.selectedDate;
+                    
+                    // Set default times (current time to current time + 1 hour)
+                    const now = new Date();
+                    const startTime = now.getHours().toString().padStart(2, '0') + ':' + now.getMinutes().toString().padStart(2, '0');
+                    
+                    const end = new Date(now.getTime() + 60 * 60 * 1000); // +1 hour
+                    const endTime = end.getHours().toString().padStart(2, '0') + ':' + end.getMinutes().toString().padStart(2, '0');
+                    
+                    document.getElementById('session-start-time').value = startTime;
+                    document.getElementById('session-end-time').value = endTime;
+                }
+                
+                modal.classList.add('active');
+            }
+
+            hideSessionModal() {
+                document.getElementById('session-modal').classList.remove('active');
+                this.editingSessionId = null;
+            }
+
+            saveSession(e) {
+                e.preventDefault();
+                
+                const formData = new FormData(e.target);
+                const sessionId = document.getElementById('session-id').value || Date.now().toString();
+                
+                const session = {
+                    id: sessionId,
+                    subject: document.getElementById('session-subject').value,
+                    topic: document.getElementById('session-topic').value,
+                    date: document.getElementById('session-date').value,
+                    startTime: document.getElementById('session-start-time').value,
+                    endTime: document.getElementById('session-end-time').value,
+                    priority: document.getElementById('session-priority').value,
+                    created: new Date().toISOString()
+                };
+                
+                const sessions = this.storage.getItem('sessions') || [];
+                
+                if (this.editingSessionId) {
+                    // Update existing session
+                    const index = sessions.findIndex(s => s.id === this.editingSessionId);
+                    if (index !== -1) {
+                        sessions[index] = { ...sessions[index], ...session };
+                        this.showToast('Session updated successfully!');
+                    }
+                } else {
+                    // Add new session
+                    sessions.push(session);
+                    this.showToast('Session added successfully!');
+                }
+                
+                this.storage.setItem('sessions', sessions);
+                this.hideSessionModal();
+                this.loadSessions();
+                this.generateCalendar();
+                this.updateStats();
+            }
+
+            editSession(sessionId) {
+                this.showAddSessionModal(sessionId);
+            }
+
+            deleteSession(sessionId) {
+                if (confirm('Are you sure you want to delete this session?')) {
+                    const sessions = this.storage.getItem('sessions') || [];
+                    const updatedSessions = sessions.filter(s => s.id !== sessionId);
+                    this.storage.setItem('sessions', updatedSessions);
+                    this.loadSessions();
+                    this.generateCalendar();
+                    this.showToast('Session deleted');
+                }
+            }
+
+            goToToday() {
+                this.selectedDate = new Date().toISOString().split('T')[0];
+                this.generateCalendar();
+                this.renderPlannerSessions(this.getSessionsForDate(this.selectedDate));
+                this.showToast('Navigated to today');
+            }
+
+            // Calendar functionality
+            generateCalendar() {
+                const calendar = document.getElementById('calendar');
+                const now = new Date();
+                const year = now.getFullYear();
+                const month = now.getMonth();
+                
+                document.getElementById('current-month').textContent = 
+                    now.toLocaleString('default', { month: 'long', year: 'numeric' });
+                
+                // Get first day of month and number of days
+                const firstDay = new Date(year, month, 1);
+                const lastDay = new Date(year, month + 1, 0);
+                const daysInMonth = lastDay.getDate();
+                
+                // Clear calendar
+                calendar.innerHTML = '';
+                
+                // Add day headers
+                const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+                days.forEach(day => {
+                    const header = document.createElement('div');
+                    header.className = 'calendar-header';
+                    header.textContent = day;
+                    calendar.appendChild(header);
+                });
+                
+                // Add empty cells for days before first day of month
+                for (let i = 0; i < firstDay.getDay(); i++) {
+                    const emptyDay = document.createElement('div');
+                    emptyDay.className = 'calendar-day';
+                    calendar.appendChild(emptyDay);
+                }
+                
+                // Add days of month
+                const sessions = this.storage.getItem('sessions') || [];
+                const today = new Date().toISOString().split('T')[0];
+                
+                for (let day = 1; day <= daysInMonth; day++) {
+                    const dayElement = document.createElement('div');
+                    dayElement.className = 'calendar-day';
+                    dayElement.textContent = day;
+                    
+                    // Check if this day has sessions
+                    const dateStr = `${year}-${(month + 1).toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`;
+                    const hasSessions = sessions.some(session => session.date === dateStr);
+                    
+                    if (hasSessions) {
+                        dayElement.classList.add('has-sessions');
+                    }
+                    
+                    // Highlight today and selected date
+                    if (dateStr === today) {
+                        dayElement.classList.add('active');
+                    }
+                    
+                    if (dateStr === this.selectedDate) {
+                        dayElement.style.backgroundColor = 'var(--primary)';
+                        dayElement.style.color = 'white';
+                    }
+                    
+                    dayElement.addEventListener('click', () => this.selectDate(dateStr));
+                    calendar.appendChild(dayElement);
+                }
+            }
+
+            selectDate(dateStr) {
+                this.selectedDate = dateStr;
+                const sessions = this.getSessionsForDate(dateStr);
+                
+                const date = new Date(dateStr);
+                document.getElementById('selected-date-title').textContent = 
+                    `Sessions for ${date.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}`;
+                
+                this.renderPlannerSessions(sessions);
+                this.generateCalendar(); // Regenerate to update selected date highlight
+            }
+
+            renderPlannerSessions(sessions) {
+                const container = document.getElementById('planner-sessions');
+                container.innerHTML = '';
+                
+                if (sessions.length === 0) {
+                    container.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">📅</div>
+                            <p>No sessions scheduled</p>
+                            <p>Add a session to get started!</p>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                sessions.forEach(session => {
+                    const sessionElement = document.createElement('div');
+                    sessionElement.className = 'session-card';
+                    sessionElement.innerHTML = `
+                        <div>
+                            <div class="session-time">${this.formatTime(session.startTime)} - ${this.formatTime(session.endTime)}</div>
+                            <div class="session-subject">${session.subject} - ${session.topic}</div>
+                            <div style="font-size: 0.75rem; color: var(--text-light); margin-top: 0.25rem;">
+                                Priority: ${session.priority}
+                            </div>
+                        </div>
+                        <div>
+                            <button class="icon-btn" onclick="app.editSession('${session.id}')">✏️</button>
+                            <button class="icon-btn" onclick="app.deleteSession('${session.id}')">🗑️</button>
+                        </div>
+                    `;
+                    container.appendChild(sessionElement);
+                });
+            }
+
+            // Stats and Analytics
+            updateStats() {
+                const sessions = this.storage.getItem('sessions') || [];
+                const focusSessions = this.storage.getItem('focusSessions') || [];
+                const timeRange = document.getElementById('time-range').value;
+                
+                let startDate, endDate;
+                const now = new Date();
+                
+                switch(timeRange) {
+                    case 'week':
+                        startDate = new Date(now);
+                        startDate.setDate(now.getDate() - now.getDay()); // Start of week (Sunday)
+                        endDate = new Date(now);
+                        endDate.setDate(now.getDate() + (6 - now.getDay())); // End of week (Saturday)
+                        break;
+                    case 'month':
+                        startDate = new Date(now.getFullYear(), now.getMonth(), 1);
+                        endDate = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+                        break;
+                    case 'all':
+                    default:
+                        startDate = new Date(0); // Beginning of time
+                        endDate = new Date(8640000000000000); // Far future
+                        break;
+                }
+                
+                // Filter sessions by date range
+                const filteredSessions = sessions.filter(session => {
+                    const sessionDate = new Date(session.date);
+                    return sessionDate >= startDate && sessionDate <= endDate;
+                });
+                
+                // Calculate total study time
+                const totalStudyTime = filteredSessions.reduce((total, session) => {
+                    const start = new Date(`2000-01-01T${session.startTime}`);
+                    const end = new Date(`2000-01-01T${session.endTime}`);
+                    return total + (end - start);
+                }, 0);
+                
+                // Today's sessions and time
+                const today = new Date().toISOString().split('T')[0];
+                const todaySessions = sessions.filter(session => session.date === today);
+                const todayTime = todaySessions.reduce((total, session) => {
+                    const start = new Date(`2000-01-01T${session.startTime}`);
+                    const end = new Date(`2000-01-01T${session.endTime}`);
+                    return total + (end - start);
+                }, 0);
+                
+                document.getElementById('today-time').textContent = this.formatDuration(todayTime);
+                document.getElementById('week-time').textContent = this.formatDuration(totalStudyTime);
+                
+                // Calculate streak
+                const streak = this.calculateStreak(focusSessions);
+                document.getElementById('streak-days').textContent = streak;
+                document.getElementById('current-streak').textContent = streak;
+                
+                // Calculate focus rate
+                const completedSessions = focusSessions.filter(session => session.completed).length;
+                const totalFocusSessions = focusSessions.length;
+                const focusRate = totalFocusSessions > 0 ? Math.round((completedSessions / totalFocusSessions) * 100) : 0;
+                
+                document.getElementById('focus-rate').textContent = `${focusRate}%`;
+                document.getElementById('focus-rate-stat').textContent = `${focusRate}%`;
+                
+                // Update session counts
+                document.getElementById('total-sessions').textContent = totalFocusSessions;
+                
+                // Calculate average session time
+                const totalFocusTime = focusSessions.reduce((total, session) => 
+                    total + (session.duration || 0), 0);
+                const avgSessionTime = totalFocusSessions > 0 ? totalFocusTime / totalFocusSessions : 0;
+                
+                document.getElementById('avg-session').textContent = 
+                    this.formatDuration(avgSessionTime * 1000);
+            }
+
+            calculateStreak(focusSessions) {
+                if (focusSessions.length === 0) return 0;
+                
+                // Get unique dates with completed sessions
+                const datesWithSessions = [...new Set(
+                    focusSessions
+                        .filter(session => session.completed)
+                        .map(session => session.date)
+                )].sort().reverse();
+                
+                if (datesWithSessions.length === 0) return 0;
+                
+                // Check if today has a session
+                const today = new Date().toISOString().split('T')[0];
+                let streak = datesWithSessions.includes(today) ? 1 : 0;
+                
+                if (streak === 0) return 0;
+                
+                // Check consecutive days backwards from today
+                let currentDate = new Date();
+                currentDate.setDate(currentDate.getDate() - 1);
+                
+                while (true) {
+                    const dateStr = currentDate.toISOString().split('T')[0];
+                    if (datesWithSessions.includes(dateStr)) {
+                        streak++;
+                        currentDate.setDate(currentDate.getDate() - 1);
+                    } else {
+                        break;
+                    }
+                }
+                
+                return streak;
+            }
+
+            recordFocusSession() {
+                const focusSessions = this.storage.getItem('focusSessions') || [];
+                const session = {
+                    id: Date.now().toString(),
+                    date: new Date().toISOString().split('T')[0],
+                    duration: (25 * 60) - this.focusTimeLeft, // Actual time spent
+                    mode: this.focusMode,
+                    completed: true
+                };
+                
+                focusSessions.push(session);
+                this.storage.setItem('focusSessions', focusSessions);
+                
+                // Check for new badges
+                this.checkForNewBadges();
+            }
+
+            loadBadges() {
+                const badges = [
+                    { id: 'first_session', name: 'First Session', icon: '🎯', description: 'Complete your first focus session', earned: false },
+                    { id: 'streak_3', name: '3-Day Streak', icon: '🔥', description: 'Maintain a 3-day focus streak', earned: false },
+                    { id: 'streak_7', name: 'Week Warrior', icon: '💪', description: 'Maintain a 7-day focus streak', earned: false },
+                    { id: 'streak_30', name: 'Month Master', icon: '🏆', description: 'Maintain a 30-day focus streak', earned: false },
+                    { id: 'time_10', name: '10 Hours', icon: '⏱️', description: 'Complete 10 hours of focused study', earned: false },
+                    { id: 'time_50', name: '50 Hours', icon: '📚', description: 'Complete 50 hours of focused study', earned: false },
+                    { id: 'notes_10', name: 'Note Taker', icon: '📝', description: 'Create 10 notes', earned: false },
+                    { id: 'sessions_20', name: 'Study Planner', icon: '📅', description: 'Schedule 20 study sessions', earned: false }
+                ];
+                
+                // Check earned badges
+                const focusSessions = this.storage.getItem('focusSessions') || [];
+                const notes = this.storage.getItem('notes') || [];
+                const sessions = this.storage.getItem('sessions') || [];
+                
+                // First session
+                if (focusSessions.length >= 1) {
+                    badges.find(b => b.id === 'first_session').earned = true;
+                }
+                
+                // Streaks
+                const streak = this.calculateStreak(focusSessions);
+                if (streak >= 3) badges.find(b => b.id === 'streak_3').earned = true;
+                if (streak >= 7) badges.find(b => b.id === 'streak_7').earned = true;
+                if (streak >= 30) badges.find(b => b.id === 'streak_30').earned = true;
+                
+                // Study time
+                const totalStudyTime = focusSessions.reduce((total, session) => total + (session.duration || 0), 0) / 3600; // Convert to hours
+                if (totalStudyTime >= 10) badges.find(b => b.id === 'time_10').earned = true;
+                if (totalStudyTime >= 50) badges.find(b => b.id === 'time_50').earned = true;
+                
+                // Notes
+                if (notes.length >= 10) badges.find(b => b.id === 'notes_10').earned = true;
+                
+                // Sessions
+                if (sessions.length >= 20) badges.find(b => b.id === 'sessions_20').earned = true;
+                
+                this.renderBadges(badges);
+            }
+
+            renderBadges(badges) {
+                const container = document.getElementById('badges-grid');
+                container.innerHTML = '';
+                
+                badges.forEach(badge => {
+                    const badgeElement = document.createElement('div');
+                    badgeElement.className = `badge ${badge.earned ? '' : 'locked'}`;
+                    badgeElement.innerHTML = `
+                        <div class="badge-icon">${badge.icon}</div>
+                        <div>${badge.name}</div>
+                        <div style="font-size: 0.75rem; color: var(--text-light);">${badge.description}</div>
+                    `;
+                    container.appendChild(badgeElement);
+                });
+            }
+
+            checkForNewBadges() {
+                // Evaluate achievements and persist newly earned badges
+                const focusSessions = this.storage.getItem('focusSessions') || [];
+                const notes = this.storage.getItem('notes') || [];
+                const sessions = this.storage.getItem('sessions') || [];
+
+                // Load previously earned badges map (id -> true)
+                const previousEarned = this.storage.getItem('badgesEarned') || {};
+
+                const newlyEarned = [];
+                const streak = this.calculateStreak(focusSessions);
+
+                // Helper to mark and record newly earned badges
+                const earn = (id, name) => {
+                    if (!previousEarned[id]) {
+                        previousEarned[id] = true;
+                        newlyEarned.push({ id, name });
+                    }
+                };
+
+                // First session
+                if (focusSessions.length >= 1) earn('first_session', 'First Session');
+
+                // Streak badges
+                if (streak >= 3) earn('streak_3', '3-Day Streak');
+                if (streak >= 7) earn('streak_7', 'Week Warrior (7-Day Streak)');
+                if (streak >= 30) earn('streak_30', 'Month Master (30-Day Streak)');
+
+                // Study time badges (focusSessions durations stored in seconds)
+                const totalStudyHours = focusSessions.reduce((total, s) => total + (s.duration || 0), 0) / 3600;
+                if (totalStudyHours >= 10) earn('time_10', '10 Hours');
+                if (totalStudyHours >= 50) earn('time_50', '50 Hours');
+
+                // Notes badge
+                if (notes.length >= 10) earn('notes_10', 'Note Taker (10 Notes)');
+
+                // Scheduled sessions badge
+                if (sessions.length >= 20) earn('sessions_20', 'Study Planner (20 Sessions)');
+
+                // Persist updated earned badges map
+                this.storage.setItem('badgesEarned', previousEarned);
+
+                // Notify user about newly earned badges
+                if (newlyEarned.length > 0) {
+                    newlyEarned.forEach(b => {
+                        this.showToast(`Badge unlocked: ${b.name} 🎉`);
+                        // Optional desktop notification
+                        if ('Notification' in window) {
+                            if (Notification.permission === 'granted') {
+                                new Notification('Badge Unlocked!', { body: b.name });
+                            } else if (Notification.permission !== 'denied') {
+                                Notification.requestPermission().then(permission => {
+                                    if (permission === 'granted') {
+                                        new Notification('Badge Unlocked!', { body: b.name });
+                                    }
+                                });
+                            }
+                        }
+                    });
+                }
+
+                // For now, we'll just reload badges
+                this.loadBadges();
+                // For now, we'll just reload badges
+               // this.loadBadges();
+            }
+
+            // Data management
+            exportData() {
+                const data = {
+                    notes: this.storage.getItem('notes') || [],
+                    sessions: this.storage.getItem('sessions') || [],
+                    focusSessions: this.storage.getItem('focusSessions') || [],
+                    settings: {
+                        theme: this.storage.getItem('theme'),
+                        pomodoroDuration: this.storage.getItem('pomodoroDuration'),
+                        shortBreakDuration: this.storage.getItem('shortBreakDuration'),
+                        longBreakDuration: this.storage.getItem('longBreakDuration'),
+                        notifications: this.storage.getItem('notifications'),
+                        soundAlerts: this.storage.getItem('soundAlerts'),
+                        cloudSync: this.storage.getItem('cloudSync')
+                    },
+                    exportDate: new Date().toISOString(),
+                    version: '1.0.0'
+                };
+                
+                const dataStr = JSON.stringify(data, null, 2);
+                const dataBlob = new Blob([dataStr], { type: 'application/json' });
+                
+                const link = document.createElement('a');
+                link.href = URL.createObjectURL(dataBlob);
+                link.download = `studysync-backup-${new Date().toISOString().split('T')[0]}.json`;
+                link.click();
+                
+                this.showToast('Data exported successfully!');
+            }
+
+            clearData() {
+                if (confirm('Are you sure you want to clear all data? This action cannot be undone.')) {
+                    this.storage.clearAllData();
+                    this.showToast('All data cleared successfully');
+                    setTimeout(() => {
+                        location.reload();
+                    }, 1000);
+                }
+            }
+
+            saveSetting(key, value) {
+                this.storage.setItem(key, value);
+                this.showToast('Settings updated');
+            }
+
+            updateFocusSettings() {
+                const pomodoroDuration = document.getElementById('pomodoro-duration').value;
+                const shortBreakDuration = document.getElementById('short-break-duration').value;
+                const longBreakDuration = document.getElementById('long-break-duration').value;
+                
+                this.storage.setItem('pomodoroDuration', pomodoroDuration);
+                this.storage.setItem('shortBreakDuration', shortBreakDuration);
+                this.storage.setItem('longBreakDuration', longBreakDuration);
+                
+                // Update current focus mode if needed
+                if (this.focusMode === 'pomodoro') {
+                    this.setFocusMode('pomodoro');
+                }
+                
+                this.showToast('Focus settings updated');
+            }
+
+            // Utility functions
+            formatTime(timeStr) {
+                if (!timeStr) return '';
+                const [hours, minutes] = timeStr.split(':');
+                const date = new Date();
+                date.setHours(parseInt(hours), parseInt(minutes));
+                return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            }
+
+            formatDuration(milliseconds) {
+                const hours = Math.floor(milliseconds / (1000 * 60 * 60));
+                const minutes = Math.floor((milliseconds % (1000 * 60 * 60)) / (1000 * 60));
+                
+                if (hours > 0) {
+                    return `${hours}h ${minutes}m`;
+                } else {
+                    return `${minutes}m`;
+                }
+            }
+
+            showToast(message) {
+                // Remove existing toasts
+                document.querySelectorAll('.toast').forEach(toast => toast.remove());
+                
+                // Create new toast
+                const toast = document.createElement('div');
+                toast.className = 'toast';
+                toast.textContent = message;
+                
+                document.body.appendChild(toast);
+                
+                // Remove after 3 seconds
+                setTimeout(() => {
+                    toast.style.animation = 'slideOutRight 0.3s ease-in';
+                    setTimeout(() => {
+                        if (toast.parentNode) {
+                            toast.parentNode.removeChild(toast);
+                        }
+                    }, 300);
+                }, 3000);
+            }
+
+            loadDailyQuote() {
+                const quotes = [
+                    { text: "The secret of getting ahead is getting started.", author: "Mark Twain" },
+                    { text: "Don't let what you cannot do interfere with what you can do.", author: "John Wooden" },
+                    { text: "The future depends on what you do today.", author: "Mahatma Gandhi" },
+                    { text: "It's not that I'm so smart, it's just that I stay with problems longer.", author: "Albert Einstein" },
+                    { text: "The only way to do great work is to love what you do.", author: "Steve Jobs" },
+                    { text: "Education is the most powerful weapon which you can use to change the world.", author: "Nelson Mandela" },
+                    { text: "The beautiful thing about learning is that no one can take it away from you.", author: "B.B. King" },
+                    { text: "The expert in anything was once a beginner.", author: "Helen Hayes" }
+                ];
+                
+                const today = new Date().getDate();
+                const quote = quotes[today % quotes.length];
+                
+                document.getElementById('daily-quote').textContent = `"${quote.text}"`;
+                document.getElementById('quote-author').textContent = `- ${quote.author}`;
+            }
+
+            loadUserData() {
+                // Load theme
+                const savedTheme = this.storage.getItem('theme') || 'light';
+                this.setTheme(savedTheme);
+                
+                // Load settings
+                const pomodoroDuration = this.storage.getItem('pomodoroDuration') || '25';
+                const shortBreakDuration = this.storage.getItem('shortBreakDuration') || '5';
+                const longBreakDuration = this.storage.getItem('longBreakDuration') || '15';
+                
+                document.getElementById('pomodoro-duration').value = pomodoroDuration;
+                document.getElementById('short-break-duration').value = shortBreakDuration;
+                document.getElementById('long-break-duration').value = longBreakDuration;
+                
+                // Load other settings
+                const notifications = this.storage.getItem('notifications') !== false;
+                const soundAlerts = this.storage.getItem('soundAlerts') !== false;
+                const cloudSync = this.storage.getItem('cloudSync') || false;
+                
+                document.getElementById('notifications-toggle').checked = notifications;
+                document.getElementById('sounds-toggle').checked = soundAlerts;
+                document.getElementById('sync-toggle').checked = cloudSync;
+            }
+
+            setupServiceWorker() {
+                if ('serviceWorker' in navigator) {
+                    // Register a real Service Worker and handle updates
+                    navigator.serviceWorker.register('./sw.js', { scope: './' })
+                        .then(registration => {
+                            console.log('Service Worker registered:', registration);
+                            this.showToast('Service Worker registered');
+
+                            // If there's an active waiting worker, prompt user to update
+                            const promptUpdateAvailable = (reg) => {
+                                if (!reg || !reg.waiting) return;
+                                // Simple prompt — replace with custom UI if desired
+                                const installNow = confirm('A new version is available. Install now?');
+                                if (installNow) {
+                                    reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+                                }
+                            };
+
+                            if (registration.waiting) {
+                                promptUpdateAvailable(registration);
+                            }
+
+                            // Listen for new SW being installed
+                            registration.addEventListener('updatefound', () => {
+                                const installing = registration.installing;
+                                if (!installing) return;
+                                installing.addEventListener('statechange', () => {
+                                    if (installing.state === 'installed') {
+                                        // If there's already a controller, it's an update
+                                        if (navigator.serviceWorker.controller) {
+                                            promptUpdateAvailable(registration);
+                                        } else {
+                                            console.log('Content cached for offline use.');
+                                        }
+                                    }
+                                });
+                            });
+
+                            // When the new SW activates, reload to apply updates
+                            navigator.serviceWorker.addEventListener('controllerchange', () => {
+                                if (this._reloading) return;
+                                this._reloading = true;
+                                window.location.reload();
+                            });
+                        })
+                        .catch(err => {
+                            console.error('Service Worker registration failed:', err);
+                        });
+
+                    // Optional: listen for messages from SW (e.g., to show notifications)
+                    navigator.serviceWorker.addEventListener('message', (event) => {
+                        if (!event.data) return;
+                        if (event.data.type === 'NEW_VERSION') {
+                            this.showToast('A new version is available');
+                        }
+                    });
+                  
+
+                }
+            }
+        }
+
+        // Initialize the app when DOM is loaded
+        let app;
+        document.addEventListener('DOMContentLoaded', () => {
+            app = new StudySyncApp();
+        });
+
+        // Make app globally available for onclick handlers
+        window.app = app;
+    </script>
+</body>
+</html>
